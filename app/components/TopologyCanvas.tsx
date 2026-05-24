@@ -305,7 +305,9 @@ export default function TopologyCanvas({ onAnomalyChange }: TopologyCanvasProps)
   const [nodes, setNodes, onNodesChange] = useNodesState(buildNodes(false));
   const [edges, setEdges, onEdgesChange] = useEdgesState(buildEdges(false));
   const [errorCount, setErrorCount] = useState(0);
+  
   const counterRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const phaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const applyState = useCallback((isError: boolean) => {
     setNodes(buildNodes(isError));
@@ -318,6 +320,10 @@ export default function TopologyCanvas({ onAnomalyChange }: TopologyCanvasProps)
     if (anomalyActive) {
       // Reset
       if (counterRef.current) clearInterval(counterRef.current);
+      if (phaseTimerRef.current) {
+        clearTimeout(phaseTimerRef.current);
+        phaseTimerRef.current = null;
+      }
       setErrorCount(0);
       applyState(false);
     } else {
@@ -333,7 +339,8 @@ export default function TopologyCanvas({ onAnomalyChange }: TopologyCanvasProps)
       ));
 
       // Phase 2: propagate to DB + animate edge
-      setTimeout(() => {
+      if (phaseTimerRef.current) clearTimeout(phaseTimerRef.current);
+      phaseTimerRef.current = setTimeout(() => {
         setNodes(buildNodes(true));
         setEdges(buildEdges(true));
       }, 400);
@@ -348,7 +355,12 @@ export default function TopologyCanvas({ onAnomalyChange }: TopologyCanvasProps)
   }, [anomalyActive, applyState, setNodes, setEdges, onAnomalyChange]);
 
   // Cleanup on unmount
-  useEffect(() => () => { if (counterRef.current) clearInterval(counterRef.current); }, []);
+  useEffect(() => {
+    return () => { 
+      if (counterRef.current) clearInterval(counterRef.current); 
+      if (phaseTimerRef.current) clearTimeout(phaseTimerRef.current);
+    };
+  }, []);
 
   return (
     <div className="w-full h-full relative">
